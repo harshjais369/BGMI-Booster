@@ -1,0 +1,14 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Base.Theme.BGMIBooster" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- Customize theme colors here -->
+        <item name="colorPrimary">@color/primary_emerald</item>
+        <item name="colorOnPrimary">@color/bg_main</item>
+        <item name="colorContainer">@color/bg_card</item>
+        <item name="android:statusBarColor">@color/bg_main</item>
+        <item name="android:navigationBarColor">@color/bg_main</item>
+        <item name="android:windowBackground">@color/bg_main</item>
+    </style>
+
+    <style name="Theme.BGMIBooster" parent="Base.Theme.BGMIBooster" />
+</resources>

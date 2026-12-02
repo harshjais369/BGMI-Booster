@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">BGMI Booster</string>
+    <string name="executing">Executing…</string>
+    <string name="whitelist_description">Select specific background apps that should NOT be frozen (like Discord, Screen Recorders, etc.)</string>
+    <string name="save_whitelist">SAVE WHITELIST</string>
+    <string name="saving">SAVING…</string>
+    <string name="select_all">Select All</string>
+    <string name="unselect_all">Unselect All</string>
+    <string name="no_custom_script">No custom script selected.</string>
+    <string name="using_builtin_script">Using built-in booster script.</string>
+</resources>
