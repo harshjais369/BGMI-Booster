@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.1"
+agp = "9.5.3"
 api = "13.1.5"
 apiVersion = "13.1.5"
 coreKtx = "1.19.1"
