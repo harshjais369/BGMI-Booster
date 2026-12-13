@@ -57,6 +57,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var shizukuStatusIndicator: ImageView
     private lateinit var shizukuStatusDescription: TextView
     private lateinit var btnShizukuAction: MaterialButton
+    private lateinit var btnRefreshShizuku: MaterialButton
 
     // Logs Section Views
     private lateinit var btnViewLogs: MaterialButton
@@ -117,6 +118,7 @@ class MainActivity : AppCompatActivity() {
         shizukuStatusIndicator = findViewById(R.id.shizukuStatusIndicator)
         shizukuStatusDescription = findViewById(R.id.shizukuStatusDescription)
         btnShizukuAction = findViewById(R.id.btnShizukuAction)
+        btnRefreshShizuku = findViewById(R.id.btnRefreshShizuku)
 
         btnViewLogs = findViewById(R.id.btnViewLogs)
         btnRefreshAll = findViewById(R.id.btnRefreshAll)
@@ -168,6 +170,11 @@ class MainActivity : AppCompatActivity() {
 
         btnShizukuAction.setOnClickListener {
             handleShizukuAction()
+        }
+
+        btnRefreshShizuku.setOnClickListener {
+            updateState()
+            Toast.makeText(this, "Shizuku Status Refreshed", Toast.LENGTH_SHORT).show()
         }
 
         btnViewLogs.setOnClickListener {
@@ -254,19 +261,32 @@ class MainActivity : AppCompatActivity() {
                 updateState()
                 val msg = if (isBoosted) "Boost Deactivated!" else "Gaming Boost Activated + RAM Cleaned!"
                 Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                if (!isBoosted) {
+                    finish()
+                }
             }
         }
     }
 
     private fun handleShizukuAction() {
         if (!Shizuku.pingBinder()) {
-            Toast.makeText(this, "Opening Shizuku is required to grant permission", Toast.LENGTH_SHORT).show()
-            updateState()
+            launchShizukuApp()
         } else if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
             Shizuku.requestPermission(0)
         } else {
-            Toast.makeText(this, "Shizuku is active and authorized!", Toast.LENGTH_SHORT).show()
-            updateState()
+            launchShizukuApp()
+        }
+    }
+
+    private fun launchShizukuApp() {
+        var intent = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+        if (intent == null) {
+            intent = packageManager.getLaunchIntentForPackage("rikka.shizuku.v3.ruban")
+        }
+        if (intent != null) {
+            startActivity(intent)
+        } else {
+            Toast.makeText(this, "Shizuku app is not installed", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -305,7 +325,7 @@ class MainActivity : AppCompatActivity() {
                         shizukuStatusIndicator.setImageResource(R.drawable.ic_error)
                         shizukuStatusIndicator.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, R.color.status_red))
                         shizukuStatusDescription.text = "Shizuku service is disconnected. Start Shizuku app."
-                        btnShizukuAction.text = "Refresh Shizuku"
+                        btnShizukuAction.text = "Launch Shizuku"
                     }
                     !isPermissionGranted -> {
                         shizukuStatusIndicator.setImageResource(R.drawable.ic_warning)
@@ -317,7 +337,7 @@ class MainActivity : AppCompatActivity() {
                         shizukuStatusIndicator.setImageResource(R.drawable.ic_check_circle)
                         shizukuStatusIndicator.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(this@MainActivity, R.color.status_green))
                         shizukuStatusDescription.text = "Shizuku active & authorized (Root/ADB Mode)."
-                        btnShizukuAction.text = "Authorized"
+                        btnShizukuAction.text = "Open Shizuku"
                     }
                 }
 

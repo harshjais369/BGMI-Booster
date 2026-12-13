@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Custom BGMI Scorched-Earth Booster v5 for Redmi Note 9 Pro (curtana / InfinityX v4.2 / Android 17)
+# Custom BGMI Scorched-Earth Booster v6 for Redmi Note 9 Pro (curtana / InfinityX v4.2 / Android 17)
 # SAFETY GUARANTEED: Protects Launcher, Keyboard, and Shizuku to survive unexpected reboots.
 
 ACTION=$1
@@ -12,11 +12,10 @@ GAME_PKG="com.pubg.imobile"
 mkdir -p /sdcard/BGMI_Booster
 
 # 1. Dynamic Safe Whitelisting (Auto-detect Launcher and Keyboard)
-# We must use `head -n 1` to ensure we don't accidentally get multi-line strings which break the regex
 DEF_LAUNCHER=$(cmd package resolve-activity -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | grep packageName | cut -d= -f2 | tr -d '\r\n' | head -n 1)
 DEF_IME=$(settings get secure default_input_method 2>/dev/null | cut -d/ -f1 | tr -d '\r\n' | head -n 1)
 
-# Critical Whitelist Base (Includes BGMI Booster and Shizuku apps)
+# Critical Whitelist Base
 WHITELIST_BASE="com\.pubg\.imobile|com\.google\.android\.dialer|com\.google\.android\.contactkeys|com\.android\.bluetooth|com\.harshjais369\.bgmibooster|moe\.shizuku\.privileged\.api|rikka\.shizuku\.v3\.ruban"
 
 # Append dynamically detected Launcher
@@ -103,10 +102,7 @@ set_setting() {
     ns="$1"
     key="$2"
     val="$3"
-
-    # Try settings put first
     if ! settings put "$ns" "$key" "$val" > /dev/null 2>&1; then
-        # Fallback to content call which directly interacts with SettingsProvider (works under Shizuku)
         content call --uri "content://settings/$ns" --user 0 --method "PUT_$ns" --arg "$key" --extra "_value:s:$val" > /dev/null 2>&1
     fi
 }
@@ -114,7 +110,6 @@ set_setting() {
 get_setting() {
     ns="$1"
     key="$2"
-
     val=$(settings get "$ns" "$key" 2>/dev/null | tr -d '\r\n')
     if [ -z "$val" ] || echo "$val" | grep -q "Failure"; then
         val=$(content query --uri "content://settings/$ns" --user 0 --where "name='$key'" --projection value 2>/dev/null | sed -n 's/.*value=//p' | tr -d '\r\n')
@@ -230,35 +225,37 @@ start_boost() {
 #        pm disable-user --user 0 "$rro" > /dev/null 2>&1 || cmd package disable-user --user 0 "$rro" > /dev/null 2>&1
 #    done
 
-    echo "[*] 4/8 Saving and overriding Auto-Rotate settings..."
+    echo "[*] 3/8 Saving and overriding Auto-Rotate settings..."
     get_setting system accelerometer_rotation > "$ROT_STATE_FILE"
     set_setting system accelerometer_rotation 0
 
-    echo "[*] 5/8 Locking SystemUI & killing animations..."
+    echo "[*] 4/8 Locking SystemUI & killing animations..."
     set_setting global heads_up_notifications_enabled 0
     set_setting global disable_window_blurs 1
     set_setting global window_animation_scale 0
     set_setting global transition_animation_scale 0
     set_setting global animator_duration_scale 0
-    logcat -b all -c > /dev/null 2>&1
-    cmd stats clear-puller-cache > /dev/null 2>&1
 
-    echo "[*] 6/8 Engaging Qualcomm PowerHAL & Game Mode..."
-    cmd power set-fixed-performance-mode-enabled true > /dev/null 2>&1
-
-    # Try to force 60 FPS target via Android Game Manager (Android 13+)
-    cmd game set --mode 2 --fps 60 --downscale disable "$GAME_PKG" > /dev/null 2>&1 || cmd game set --mode 2 --downscale disable "$GAME_PKG" > /dev/null 2>&1
-
-    setprop debug.bgmi.perf 1 > /dev/null 2>&1
-
-    # Force display to stay at 60Hz (prevents custom ROMs from dynamically lowering refresh rate to save power)
+    echo "[*] 5/8 Engaging Qualcomm PowerHAL, Game Mode & Maximum Hardware Performance..."
+    cmd power set-fixed-performance-mode-enabled true > /dev/null
+    # Force Game Mode with max FPS / performance profile (Android 13+)
+    cmd game set --mode 2 --fps 60 --downscale disable "$GAME_PKG" > /dev/null || cmd game set --mode 2 --downscale disable "$GAME_PKG" > /dev/null
+    setprop debug.bgmi.perf 1 > /dev/null
+    # Keep refresh rate at peak
     get_setting system min_refresh_rate > /sdcard/BGMI_Booster/.bgmi_min_rr.txt
     get_setting system peak_refresh_rate > /sdcard/BGMI_Booster/.bgmi_peak_rr.txt
     set_setting system min_refresh_rate 60.0
     set_setting system peak_refresh_rate 60.0
 
+    echo "[*] 6/8 Optimizing Network for Game..."
+    BGMI_UID=$(cmd package list packages -U "$GAME_PKG" | grep "package:${GAME_PKG} " | cut -d: -f3 | tr -d '\r')
+    if [ -n "$BGMI_UID" ]; then
+        cmd netpolicy add restrict-background-whitelist "$BGMI_UID" > /dev/null
+    fi
+    cmd netpolicy set restrict-background true > /dev/null
+
     echo "[*] 7/8 Verifying AOT Native Speed Compilation for BGMI..."
-    cmd package compile -m speed "$GAME_PKG" > /dev/null 2>&1
+    cmd package compile -m speed "$GAME_PKG" > /dev/null
 
     echo "[*] 8/8 Forcing Garbage Collection & purging cached processes..."
     am trim-memory --user 0 com.android.systemui COMPLETE > /dev/null 2>&1
@@ -268,13 +265,14 @@ start_boost() {
     am trim-memory --user 0 "$DEF_IME" COMPLETE > /dev/null 2>&1
     am trim-memory --user 0 com.google.android.gms COMPLETE > /dev/null 2>&1
 #    kill -10 $(pidof system_server) > /dev/null 2>&1
-    service call SurfaceFlinger 1004 > /dev/null 2>&1
-    am kill-all > /dev/null 2>&1
+#    service call SurfaceFlinger 1004 > /dev/null 2>&1
+    am kill-all > /dev/null
 
     FROZEN_COUNT=$(wc -l < "$STATE_FILE" | tr -d ' ')
     echo "[+] SUCCESS: $FROZEN_COUNT packages and overlays frozen."
     echo "[+] Launching BGMI..."
     set_setting global adb_wifi_enabled 0
+    sleep 3
     monkey -p "$GAME_PKG" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 
     # Force auto-rotate off one more time just in case Game Space toggled it during launch
@@ -334,6 +332,8 @@ stop_boost() {
         echo "[+] Restored all disabled packages."
     fi
 
+    echo "[*] Disabling Data Saver & Restoring launcher..."
+    cmd netpolicy set restrict-background false > /dev/null
     restore_launcher
 
     cmd activity idle-maintenance > /dev/null 2>&1
